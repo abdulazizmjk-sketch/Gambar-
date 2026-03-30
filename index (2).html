@@ -1,0 +1,134 @@
+<!DOCTYPE html><html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Draw Studio Mobile</title>
+  <style>
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{margin:0;font-family:Arial,sans-serif;background:#111;color:#fff;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+    header{padding:12px 16px;background:linear-gradient(90deg,#1e3a8a,#2563eb);font-weight:bold}
+    #topbar{display:flex;gap:8px;align-items:center;padding:10px;background:#1a1a1a;flex-wrap:wrap}
+    button,input{border:none;border-radius:10px;padding:10px}
+    button{background:#2a2a2a;color:#fff}
+    button.active{outline:2px solid #3b82f6;background:#374151}
+    #wrap{flex:1;display:flex;flex-direction:column}
+    #canvasBox{flex:1;background:#fff;position:relative}
+    canvas{touch-action:none;display:block;width:100%;height:100%}
+    #toolbar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;background:#1a1a1a}
+    .tool{padding:12px 8px;text-align:center;background:#2a2a2a;border-radius:12px;color:#fff;font-size:14px}
+  </style>
+</head>
+<body>
+  <header>🎨 Draw Studio Lengkap</header>  <div id="topbar">
+    <label>🎨 <input type="color" id="color" value="#000000"></label>
+    <label>🖌️ <input type="range" id="size" min="1" max="50" value="5"></label>
+    <button onclick="undo()">↩ Undo</button>
+    <button onclick="redo()">↪ Redo</button>
+  </div>  <div id="wrap">
+    <div id="canvasBox">
+      <canvas id="canvas"></canvas>
+    </div><div id="toolbar">
+  <button class="tool active" id="brushBtn" onclick="setTool('brush',this)">🖌 Brush</button>
+  <button class="tool" onclick="setTool('eraser',this)">🧽 Eraser</button>
+  <button class="tool" onclick="clearCanvas()">🗑 Hapus</button>
+  <button class="tool" onclick="saveImage()">💾 Simpan</button>
+</div>
+
+  </div><script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const colorPicker = document.getElementById('color');
+const sizePicker = document.getElementById('size');
+let drawing = false;
+let tool = 'brush';
+let history = [];
+let redoStack = [];
+
+function resizeCanvas(){
+  const box = document.getElementById('canvasBox');
+  const temp = canvas.toDataURL();
+  canvas.width = box.clientWidth;
+  canvas.height = box.clientHeight;
+  const img = new Image();
+  img.onload = ()=>ctx.drawImage(img,0,0);
+  img.src = temp;
+}
+window.addEventListener('resize', resizeCanvas);
+setTimeout(resizeCanvas,100);
+
+function saveState(){
+  history.push(canvas.toDataURL());
+  if(history.length > 30) history.shift();
+}
+
+function startDraw(e){
+  drawing = true;
+  saveState();
+  draw(e);
+}
+function endDraw(){drawing=false;ctx.beginPath();}
+function getPos(e){
+  const rect = canvas.getBoundingClientRect();
+  const touch = e.touches ? e.touches[0] : e;
+  return {x: touch.clientX - rect.left, y: touch.clientY - rect.top};
+}
+function draw(e){
+  if(!drawing) return;
+  e.preventDefault();
+  const pos = getPos(e);
+  ctx.lineWidth = sizePicker.value;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = tool === 'eraser' ? '#ffffff' : colorPicker.value;
+  ctx.lineTo(pos.x,pos.y);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(pos.x,pos.y);
+}
+
+canvas.addEventListener('mousedown', startDraw);
+canvas.addEventListener('mousemove', draw);
+canvas.addEventListener('mouseup', endDraw);
+canvas.addEventListener('mouseleave', endDraw);
+canvas.addEventListener('touchstart', startDraw,{passive:false});
+canvas.addEventListener('touchmove', draw,{passive:false});
+canvas.addEventListener('touchend', endDraw);
+
+function setTool(name,el){
+  tool = name;
+  document.querySelectorAll('.tool').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function clearCanvas(){
+  saveState();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+
+function undo(){
+  if(!history.length) return;
+  redoStack.push(canvas.toDataURL());
+  const img = new Image();
+  img.onload = ()=>{ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0)};
+  img.src = history.pop();
+}
+
+function redo(){
+  if(!redoStack.length) return;
+  history.push(canvas.toDataURL());
+  const img = new Image();
+  img.onload = ()=>{ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0)};
+  img.src = redoStack.pop();
+}
+
+function saveImage(){
+  const link = document.createElement('a');
+  link.download = 'gambar-karya.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+clearCanvas();
+</script></body>
+</html>
